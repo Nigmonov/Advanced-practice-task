@@ -1,0 +1,22 @@
+# Asosiy servis nomi "db" deb olingan. P11 compose'ingizga qarab moslang.
+services:
+  db:
+    command: postgres -c hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - ./db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+  replica:
+    image: postgres:18
+    user: postgres
+    depends_on: [db]
+    ports: ["5433:5432"]
+    environment:
+      PGPASSWORD: replicator
+    command:
+      - bash
+      - -c
+      - |
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          until pg_basebackup -h db -U replicator -D "$$PGDATA" -R -X stream; do sleep 2; done
+        fi
+        chmod 700 "$$PGDATA"
+        exec postgres
